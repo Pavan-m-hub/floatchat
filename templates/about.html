@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title or "DeepSeaAI • Argo Explorer" }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Leaflet CSS & JS -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        crossorigin=""
+    />
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        crossorigin="">
+    </script>
+
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #020617;
+            --card-bg: radial-gradient(circle at top left, #0b1220, #020617);
+            --accent-1: #0ea5e9;
+            --accent-2: #38bdf8;
+            --accent-3: #22c55e;
+            --accent-danger: #ef4444;
+            --accent-warn: #f59e0b;
+            --border-soft: rgba(148,163,184,0.25);
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            --shadow-deep: 0 24px 60px rgba(15,23,42,0.9);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background:
+              radial-gradient(circle at top left, #0f172a 0, #020617 40%, #000 100%);
+            color: var(--text-main);
+        }
+
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background:
+              radial-gradient(circle at 10% 20%, #0ea5e9, #1d4ed8 40%, #020617 90%);
+            color: #f9fafb;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            box-shadow: 0 10px 30px rgba(15,23,42,0.8);
+        }
+
+        .navbar {
+            position: sticky;
+            top: 56px;
+            z-index: 20;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15,23,42,0.96);
+            backdrop-filter: blur(18px);
+            border-bottom: 1px solid rgba(148,163,184,0.35);
+        }
+        .nav-inner {
+            width: 100%;
+            max-width: 1100px;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 16px;
+        }
+        .nav-link {
+            font-size: 0.85rem;
+            text-decoration: none;
+            color: var(--text-muted);
+            padding: 6px 11px;
+            border-radius: 999px;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.12s;
+        }
+        .nav-link:hover {
+            background: rgba(148,163,184,0.16);
+            color: var(--text-main);
+            transform: translateY(-1px);
+        }
+        .nav-link.active {
+            background: linear-gradient(90deg, #0ea5e9, #22c55e);
+            color: #e0f2fe;
+            font-weight: 600;
+            box-shadow: 0 0 0 1px rgba(15,23,42,0.7),
+                        0 10px 25px rgba(8,47,73,0.6);
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 18px auto 32px;
+            padding: 0 16px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 18px;
+            padding: 16px 18px;
+            box-shadow: var(--shadow-deep);
+            border: 1px solid var(--border-soft);
+            margin-bottom: 18px;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 1rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #e5e7eb;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .col {
+            flex: 1 1 0;
+            min-width: 260px;
+        }
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text-muted);
+        }
+
+        input, select, button { font: inherit; }
+
+        input[type="date"],
+        select {
+            width: 100%;
+            padding: 6px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.5);
+            background: rgba(15,23,42,0.95);
+            color: var(--text-main);
+        }
+
+        button {
+            border-radius: 999px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #0ea5e9, #22c55e);
+            color: #e0f2fe;
+        }
+        .btn-outline {
+            background: rgba(15,23,42,0.9);
+            color: var(--text-muted);
+            border: 1px solid rgba(148,163,184,0.6);
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+        }
+        .btn-outline:hover {
+            background: rgba(15,23,42,1);
+            color: var(--text-main);
+        }
+
+        .map-wrapper {
+            width: 100%;
+            height: 460px;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #020617;
+            border: 1px solid rgba(148,163,184,0.4);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+        th, td {
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(51,65,85,0.6);
+        }
+        th {
+            text-align: left;
+            background: rgba(15,23,42,0.98);
+            font-weight: 600;
+            color: #e5e7eb;
+        }
+        tr:hover td {
+            background: rgba(15,23,42,0.85);
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            background: rgba(56,189,248,0.18);
+            color: #e0f2fe;
+            margin-right: 4px;
+        }
+
+        .meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 0.9rem;
+        }
+        .metric {
+            min-width: 140px;
+        }
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .metric-value {
+            font-weight: 600;
+            color: #e5e7eb;
+        }
+
+        .status-msg {
+            font-size: 0.82rem;
+            margin-bottom: 8px;
+        }
+        .status-ok {
+            color: #4ade80;
+        }
+        .status-error {
+            color: #fca5a5;
+        }
+
+        code {
+            background: rgba(15,23,42,0.9);
+            border-radius: 6px;
+            padding: 2px 5px;
+            font-size: 0.78rem;
+        }
+
+        .plot-container {
+            width: 100%;
+            min-height: 220px;
+            border-radius: 12px;
+            border: 1px solid rgba(148,163,184,0.4);
+            background: radial-gradient(circle at 10% 0%, #020617, #020617 60%);
+        }
+
+        @media (max-width: 768px) {
+            .map-wrapper {
+                height: 360px;
+            }
+        }
+    </style>
+</head>
+<body data-selected-id="{{ selected_id or '' }}">
+<div class="topbar">
+    🌊 DeepSeaAI • ARGO EXPLORER
+</div>
+
+<div class="navbar">
+    <div class="nav-inner">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/chat" class="nav-link">Chat</a>
+        <a href="/about" class="nav-link active">Explorer</a>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Data controls -->
+    <div class="card">
+        <h2>Data controls</h2>
+        <p style="font-size: 0.85rem; margin-top: 4px; color: var(--text-muted);">
+            Reading recursively from: <code>{{ data_root }}</code>
+        </p>
+
+        {% if scan_status == "ok" %}
+            <div class="status-msg status-ok">
+                ✅ Scan complete — found {{ profiles_count }} parsed profiles.
+            </div>
+        {% elif scan_status == "not_found" %}
+            <div class="status-msg status-error">
+                ⚠️ Data folder not found. Check <code>DATA_ROOT_EXPLORER</code> in <code>app.py</code>.
+            </div>
+        {% endif %}
+
+        <div class="row">
+            <div class="col">
+                <form method="post" action="{{ url_for('argo_scan') }}">
+                    <label>Load / reload profiles</label>
+                    <button type="submit" class="btn-primary">
+                        Scan directory for .nc files
+                    </button>
+                </form>
+            </div>
+
+            <div class="col" style="flex: 2 1 0; min-width: 360px;">
+                <form method="get" action="{{ url_for('about') }}">
+                    <div class="row">
+                        <div class="col">
+                            <label for="date_min">Start date</label>
+                            <input type="date" id="date_min" name="date_min" value="{{ date_min }}">
+                        </div>
+                        <div class="col">
+                            <label for="date_max">End date</label>
+                            <input type="date" id="date_max" name="date_max" value="{{ date_max }}">
+                        </div>
+                        <div class="col">
+                            <label for="map_mode">Map mode</label>
+                            <select id="map_mode" name="map_mode">
+                                {% for mm in map_modes %}
+                                    <option value="{{ mm }}" {% if mm == map_mode %}selected{% endif %}>{{ mm }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col" style="align-self:flex-end;">
+                            <button type="submit" class="btn-outline" style="margin-top:4px;">Apply filters</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map + table -->
+    <div class="card">
+        <h2>Global map & profiles</h2>
+        {% if not has_profiles %}
+            <p style="font-size:0.85rem;">No profiles loaded yet. Click <strong>Scan directory for .nc files</strong> above.</p>
+        {% else %}
+            <div id="map"
+                 class="map-wrapper"
+                 data-points='{{ map_points_json|safe }}'>
+            </div>
+
+            {% if map_mode == "Scatter (locations)" and summary_stats and scatter_temp_range %}
+                <div style="margin-top:12px;">
+                    <div style="font-size:0.75rem;color:var(--text-muted);">Temperature color scale (°C)</div>
+                    <div style="height:10px;border-radius:999px;
+                                background:linear-gradient(90deg,
+                                    #0000ff, #00ffff, #00ff00, #ffff00, #ff0000);
+                                margin-top:4px;"></div>
+                    <div style="display:flex;justify-content:space-between;
+                                font-size:0.7rem;color:var(--text-muted);margin-top:2px;">
+                        <span>{{ "%.2f"|format(scatter_temp_range['t_min']) }}</span>
+                        <span>{{ "%.2f"|format(scatter_temp_range['t_max']) }}</span>
+                    </div>
+                </div>
+            {% endif %}
+
+            <h3 style="margin-top: 16px; font-size: 0.9rem; text-transform:uppercase; letter-spacing:0.06em;">
+                Profiles (filtered)
+            </h3>
+            {% if table_rows %}
+                <div style="max-height: 240px; overflow-y: auto; border-radius: 12px; border: 1px solid rgba(51,65,85,0.9);">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Lat</th>
+                            <th>Lon</th>
+                            <th>Time</th>
+                            <th>File</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for row in table_rows %}
+                            <tr>
+                                <td>{{ row.id }}</td>
+                                <td>{{ "%.3f"|format(row.lat) }}</td>
+                                <td>{{ "%.3f"|format(row.lon) }}</td>
+                                <td>{{ row.time }}</td>
+                                <td title="{{ row.file }}">{{ row.file.split('/')[-1] }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="font-size:0.85rem;">No profiles in the selected date range.</p>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <!-- Summary & timeline -->
+    <div class="card">
+        <h2>Summary & timeline (filtered)</h2>
+
+        {% if not has_profiles %}
+            <p>No profiles loaded yet. Scan directory first.</p>
+        {% elif not summary_stats %}
+            <p>No profiles in the current date range.</p>
+        {% else %}
+            <div class="meta-row" style="margin-bottom:12px;">
+                <div class="metric">
+                    <div class="metric-label">Profiles</div>
+                    <div class="metric-value">{{ summary_stats.count }}</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Mean temperature</div>
+                    <div class="metric-value">
+                        {% if summary_stats.temp_mean is not none %}
+                            {{ "%.3f"|format(summary_stats.temp_mean) }} °C
+                        {% else %}N/A{% endif %}
+                    </div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Temp range</div>
+                    <div class="metric-value">
+                        {% if summary_stats.temp_min is not none %}
+                            {{ "%.2f"|format(summary_stats.temp_min) }} → {{ "%.2f"|format(summary_stats.temp_max) }} °C
+                        {% else %}N/A{% endif %}
+                    </div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Mean salinity</div>
+                    <div class="metric-value">
+                        {% if summary_stats.psal_mean is not none %}
+                            {{ "%.3f"|format(summary_stats.psal_mean) }} PSU
+                        {% else %}N/A{% endif %}
+                    </div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Salinity range</div>
+                    <div class="metric-value">
+                        {% if summary_stats.psal_min is not none %}
+                            {{ "%.2f"|format(summary_stats.psal_min) }} → {{ "%.2f"|format(summary_stats.psal_max) }} PSU
+                        {% else %}N/A{% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:4px;">
+                    Profiles over time (per day in current filter)
+                </div>
+                <div id="timelinePlot"
+                     class="plot-container"
+                     style="height:220px;"
+                     data-time-hist='{{ time_hist|tojson|default("null", true) }}'></div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Profile viewer -->
+    <div class="card">
+        <h2>Profile viewer</h2>
+        {% if not has_profiles %}
+            <p>No profiles loaded. Scan directory first.</p>
+        {% else %}
+            <form method="get" action="{{ url_for('about') }}">
+                <input type="hidden" name="date_min" value="{{ date_min }}">
+                <input type="hidden" name="date_max" value="{{ date_max }}">
+                <input type="hidden" name="map_mode" value="{{ map_mode }}">
+
+                <label for="profile_id">Select profile ID</label>
+                <select id="profile_id" name="profile_id">
+                    <option value="">-- choose --</option>
+                    {% for pid in profile_ids %}
+                        <option value="{{ pid }}" {% if pid == selected_id %}selected{% endif %}>{{ pid }}</option>
+                    {% endfor %}
+                </select>
+                <div style="margin-top:8px;">
+                    <button type="submit" class="btn-outline">Show profile</button>
+                </div>
+            </form>
+
+            {% if selected_id %}
+                <p style="margin-top: 12px; font-size:0.9rem;">
+                    <span class="pill">Selected: {{ selected_id }}</span>
+                </p>
+
+                <div class="meta-row" style="margin-top:8px;">
+                    <div class="metric">
+                        <div class="metric-label">Mean temperature</div>
+                        <div class="metric-value">
+                            {% if mean_temp is not none %}
+                                {{ "%.3f"|format(mean_temp) }} °C
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Mean salinity</div>
+                        <div class="metric-value">
+                            {% if mean_psal is not none %}
+                                {{ "%.3f"|format(mean_psal) }} PSU
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Time</div>
+                        <div class="metric-value">
+                            {% if profile_time %}
+                                {{ profile_time }}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row" style="margin-top: 16px;">
+                    <div class="col">
+                        <h3 style="font-size:0.9rem; text-transform:uppercase; letter-spacing:0.06em;">
+                            Temperature vs pressure
+                        </h3>
+                        <div id="tempPlot" class="plot-container"></div>
+                    </div>
+                    <div class="col">
+                        <h3 style="font-size:0.9rem; text-transform:uppercase; letter-spacing:0.06em;">
+                            Salinity vs pressure
+                        </h3>
+                        <div id="psalPlot" class="plot-container"></div>
+                    </div>
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+
+</div>
+
+<script>
+    function initMap() {
+        var mapDiv = document.getElementById('map');
+        if (!mapDiv) return;
+
+        var raw = mapDiv.dataset.points || '[]';
+        var points = [];
+        try {
+            points = JSON.parse(raw);
+        } catch (e) {
+            console.error('Failed to parse map points JSON', e);
+        }
+
+        var map = L.map('map', { worldCopyJump: true });
+
+        var cartoTiles = L.tileLayer(
+            'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+            {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }
+        ).addTo(map);
+
+        var osmTiles = L.tileLayer(
+            'https://{s}.tile.openstreetmap.de/tiles/osmde/{z}/{x}/{y}.png',
+            { maxZoom: 19 }
+        );
+        cartoTiles.on('tileerror', function() {
+            map.addLayer(osmTiles);
+        });
+
+        if (!points.length) {
+            map.setView([0, 0], 2);
+            return;
+        }
+
+        var latlngs = [];
+        var temps = [];
+        points.forEach(function (p) {
+            if (typeof p.lat === 'number' && typeof p.lon === 'number') {
+                latlngs.push([p.lat, p.lon]);
+            }
+            if (typeof p.mean_temp === 'number' && !isNaN(p.mean_temp)) {
+                temps.push(p.mean_temp);
+            }
+        });
+
+        if (latlngs.length) {
+            var bounds = L.latLngBounds(latlngs).pad(0.2);
+            map.fitBounds(bounds);
+        } else {
+            map.setView([0, 0], 2);
+        }
+
+        var tMin = temps.length ? Math.min.apply(null, temps) : 0;
+        var tMax = temps.length ? Math.max.apply(null, temps) : 1;
+        if (tMax === tMin) {
+            tMin -= 0.5;
+            tMax += 0.5;
+        }
+
+        function tempColor(t) {
+            if (typeof t !== 'number' || isNaN(t)) return '#a3a3a3';
+            var ratio = (t - tMin) / (tMax - tMin);
+            ratio = Math.max(0, Math.min(1, ratio));
+            var r = Math.round(255 * ratio);
+            var g = Math.round(200 * (1 - Math.abs(ratio - 0.5) * 2));
+            var b = Math.round(255 * (1 - ratio));
+            return 'rgb(' + r + ',' + g + ',' + b + ')';
+        }
+
+        points.forEach(function (p) {
+            if (typeof p.lat !== 'number' || typeof p.lon !== 'number') return;
+            var color = tempColor(p.mean_temp);
+            var circle = L.circleMarker([p.lat, p.lon], {
+                radius: 7,
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.9,
+                weight: 1
+            }).addTo(map);
+            var popupHtml =
+                '<b>ID:</b> ' + (p.id || '') + '<br/>' +
+                '<b>Time:</b> ' + (p.time || '') + '<br/>' +
+                '<b>Lat:</b> ' + p.lat.toFixed(3) + '<br/>' +
+                '<b>Lon:</b> ' + p.lon.toFixed(3) + '<br/>' +
+                '<b>Mean Temp:</b> ' +
+                (typeof p.mean_temp === 'number' && !isNaN(p.mean_temp)
+                    ? p.mean_temp.toFixed(3) + ' °C'
+                    : 'N/A') + '<br/>' +
+                '<b>Mean Sal:</b> ' +
+                (typeof p.mean_psal === 'number' && !isNaN(p.mean_psal)
+                    ? p.mean_psal.toFixed(3) + ' PSU'
+                    : 'N/A');
+            circle.bindPopup(popupHtml);
+        });
+    }
+
+    function loadProfilePlots(profileId) {
+        if (!profileId) return;
+
+        fetch('/profile_json/' + encodeURIComponent(profileId) + '.json')
+            .then(resp => resp.json())
+            .then(data => {
+                var tempDiv = document.getElementById('tempPlot');
+                var psalDiv = document.getElementById('psalPlot');
+                if (!tempDiv || !psalDiv) return;
+
+                if (data.pres_for_temp && data.temp) {
+                    var traceTemp = {
+                        x: data.temp,
+                        y: data.pres_for_temp,
+                        mode: 'lines+markers',
+                        line: {shape: 'spline'},
+                        name: 'Temperature'
+                    };
+                    var layoutTemp = {
+                        xaxis: {title: 'Temperature (°C)', gridcolor: '#1f2937'},
+                        yaxis: {title: 'Pressure / depth', autorange: 'reversed', gridcolor: '#1f2937'},
+                        margin: {l: 60, r: 10, b: 40, t: 30},
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        font: {color: '#e5e7eb'}
+                    };
+                    Plotly.newPlot(tempDiv, [traceTemp], layoutTemp, {responsive: true, displaylogo: false});
+                } else {
+                    tempDiv.innerHTML =
+                      '<div style="padding:10px;font-size:0.85rem;color:var(--text-muted);">No paired temperature/pressure data.</div>';
+                }
+
+                if (data.pres_for_psal && data.psal) {
+                    var tracePs = {
+                        x: data.psal,
+                        y: data.pres_for_psal,
+                        mode: 'lines+markers',
+                        line: {shape: 'spline'},
+                        name: 'Salinity'
+                    };
+                    var layoutPs = {
+                        xaxis: {title: 'Salinity (PSU)', gridcolor: '#1f2937'},
+                        yaxis: {title: 'Pressure / depth', autorange: 'reversed', gridcolor: '#1f2937'},
+                        margin: {l: 60, r: 10, b: 40, t: 30},
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        font: {color: '#e5e7eb'}
+                    };
+                    Plotly.newPlot(psalDiv, [tracePs], layoutPs, {responsive: true, displaylogo: false});
+                } else {
+                    psalDiv.innerHTML =
+                      '<div style="padding:10px;font-size:0.85rem;color:var(--text-muted);">No paired salinity/pressure data.</div>';
+                }
+            })
+            .catch(err => console.error(err));
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        initMap();
+
+        var selectedId = document.body.dataset.selectedId;
+        if (selectedId) {
+            loadProfilePlots(selectedId);
+        }
+
+        var tlDiv = document.getElementById('timelinePlot');
+        if (tlDiv) {
+            var raw = tlDiv.dataset.timeHist;
+            if (raw && raw !== 'null') {
+                try {
+                    var timeHist = JSON.parse(raw);
+                    if (timeHist && timeHist.dates && timeHist.dates.length > 0) {
+                        var trace = {
+                            x: timeHist.dates,
+                            y: timeHist.counts,
+                            type: 'bar',
+                            marker: {opacity: 0.85},
+                            name: 'Profiles'
+                        };
+                        var layout = {
+                            xaxis: {title: '', gridcolor: '#1f2937'},
+                            yaxis: {title: 'Profiles', gridcolor: '#1f2937'},
+                            margin: {l: 50, r: 10, b: 30, t: 10},
+                            paper_bgcolor: 'rgba(0,0,0,0)',
+                            plot_bgcolor: 'rgba(0,0,0,0)',
+                            font: {color: '#e5e7eb'}
+                        };
+                        Plotly.newPlot(tlDiv, [trace], layout, {responsive: true, displaylogo: false});
+                    }
+                } catch (e) {
+                    console.error('Failed to parse time_hist JSON', e);
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>

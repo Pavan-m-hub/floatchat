@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2 class="mb-4">FloatChat</h2>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {{ messages_html|safe }}
+    </div>
+</div>
+
+{% if tts_url %}
+<div class="my-3">
+    <audio controls>
+        <source src="{{ tts_url }}" type="audio/mpeg">
+    </audio>
+</div>
+{% endif %}
+
+<form method="POST" class="d-flex mt-3 gap-2">
+    <input name="message" class="form-control" placeholder="Type your message..." autocomplete="off">
+    <button class="btn btn-primary">Send</button>
+</form>
+
+<form method="POST" class="mt-2">
+    <input type="hidden" name="clear" value="1">
+    <button class="btn btn-danger">Clear Conversation</button>
+</form>
+
+<form method="POST" class="mt-2">
+    <input type="hidden" name="rebuild" value="1">
+    <button class="btn btn-warning">Rebuild FAISS Index</button>
+</form>
+
+{% endblock %}
